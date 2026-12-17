@@ -14,7 +14,7 @@ uniform mat4	uInvVP;			// 本帧 VP 的逆运算：实体支路反算世界坐标
 uniform mat4	uVPPrev;		// 上一帧 VP （实体支路投回上一帧屏幕）
 uniform mat4	uProjPrev;		// 上一帧投影	（天空支路投影方向）
 uniform mat3	uOrientCur;		// 本帧朝向矩阵 R （列为 Right / Up / -Front）
-uniform mat3	uSkyRot;		// R_prev * R_cur^T
+uniform mat3	uSkyRot;		// 世界方向 -> 上一帧视角（上一帧 view 的左上 3x3）
 uniform float	uTanHalfFov;	// 本帧实际用的 tan（fov/2）
 uniform float	uAspect;		// 
 uniform vec2	uScreenSize;	// 渲染分辨率（像素）
@@ -23,6 +23,7 @@ uniform vec3	uCamPos;		// 本帧相机位置
 uniform vec3	uCamPosPrev;	// 上一帧相机位置（去遮挡检测用）
 uniform vec2	uJitterPx;		// 本帧抖动（像素，cpp: gTaa.curJitter）
 uniform vec2	uJitterPrevPx;	// 上一帧抖动（像素，cpp: gTaa.prevjitter）
+uniform int		uDebugMode;	    // M：0=正常，1=历史UV偏移，2=历史采样，3=夹持/抗闪烁
 
 //  解算器主体照 h3r2tic/rtoy-samples 的 assets/shaders/taa.glsl（main 分支，2026-12-15 读取）复现。
 //  两处工程化适配：
@@ -219,18 +220,23 @@ void main()
         uvHist += uJitterPx / uScreenSize;
     }
 
+        //  [调试] 按 M 切换；只用于观察，不改正常路径的历史混合。
+    //  mode 1：历史有效性原因；红=无历史标志，黄=UV越界，绿=天空深度失败，蓝=去遮挡失败，白=通过。
+    //  mode 2：历史采样（夹持前）；历史验证通过后才能进入。
+    //  mode 3：夹持/抗闪烁状态；R=是否发生夹持，G=anti-flicker 系数。
+
     //  失效帧（首帧 / 窗口尺寸变化 / 折跃传送那一帧）直接输出重建后的当前帧。
     //  alpha 写本帧混合权重（参考实现如此）；旧版 alpha 里的距离判据已挂起，新解算器不读历史 alpha。
     if (uHasHistory == 0)
     {
-        FragColor = vec4(cur, 1.0);
+        FragColor = (uDebugMode == 1) ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(cur, 1.0);
         return;
     }
 
     //  重投影落到画面外：该像素的历史不存在，直接输出当前帧。
     if (uvHist.x < 0.0 || uvHist.x > 1.0 || uvHist.y < 0.0 || uvHist.y > 1.0)
     {
-        FragColor = vec4(cur, 1.0);
+        FragColor = (uDebugMode == 1) ? vec4(1.0, 1.0, 0.0, 1.0) : vec4(cur, 1.0);
         return;
     }
 
@@ -254,7 +260,7 @@ void main()
         }
         if (!anySky)
         {
-            FragColor = vec4(cur, 1.0);
+            FragColor = (uDebugMode == 1) ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(cur, 1.0);
             return;
         }
     }
@@ -286,9 +292,15 @@ void main()
         }
         if (!matched)
         {
-            FragColor = vec4(cur, 1.0);
+            FragColor = (uDebugMode == 1) ? vec4(0.0, 0.0, 1.0, 1.0) : vec4(cur, 1.0);
             return;
         }
+    }
+
+    if (uDebugMode == 1)
+    {
+        FragColor = vec4(1.0, 1.0, 1.0, 1.0);
+        return;
     }
 
     // ================= 以下照 taa.glsl 的 taa() 主体 =================
@@ -308,6 +320,13 @@ void main()
         history_rgb *= history_g / history_rgb.y;
     }
     vec3 history = RGB_to_YCbCr(history_rgb);
+
+    //  [调试] mode 2：夹持前的历史采样。
+    if (uDebugMode == 2)
+    {
+        FragColor = vec4(history_rgb, 1.0);
+        return;
+    }
 
     //  3x3 高斯加权邻域统计（k = 1）。
     vec3 vsum = vec3(0.0);
@@ -367,6 +386,15 @@ void main()
     float clamp_dist = min(abs(history.x - nmin.x), abs(history.x - nmax.x))
                      / max(max(history.x, ex.x), 1e-5);
     blend_factor *= mix(0.2, 1.0, smoothstep(0.0, 2.0, clamp_dist));
+
+    //  [调试] mode 3：R=是否发生夹持，G=anti-flicker 系数。
+    if (uDebugMode == 3)
+    {
+        float clampActive = (any(lessThan(history, nmin)) || any(greaterThan(history, nmax))) ? 1.0 : 0.0;
+        float anti = mix(0.2, 1.0, smoothstep(0.0, 2.0, clamp_dist));
+        FragColor = vec4(clampActive, anti, 0.0, 1.0);
+        return;
+    }
 
     vec3 result = mix(clamped_history, center, blend_factor);
     result = YCbCr_to_RGB(result);

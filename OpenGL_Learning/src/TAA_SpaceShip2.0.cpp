@@ -39,7 +39,7 @@
 #include <system_error>
 
 
-//#ifdef TAASHIP_2_0
+#ifdef TAASHIP_2_0
 #include <stb_image.h>
 
 
@@ -2582,4 +2582,4 @@ void RockViewFrustumCull(GLFWwindow* window, const glm::vec3& lightPos)
 
 
 
-//#endif
+#endif

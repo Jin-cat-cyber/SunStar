@@ -1,6 +1,6 @@
 # TAA 版本与实验日志
 
-> 创建 2026-12-17 ｜ 最近修订 2026-12-17
+> 创建 2026-12-17 ｜ 最近修订 2026-12-18
 
 > 用途：记录 TAA 各分支的版本配对、基线、改动摘要、实测结果和保留状态，供提交代码、回访和继续实验时核对。原理、单次读数和详细排除过程见 `TAA描边残留_受挫记录与未定论.md` 与 `方案_TAA按参考实现重做_分阶段计划书.md`。
 
@@ -17,16 +17,16 @@
 |---|---|---|---|---|---|
 | TAA 旧线 | `src/TAA_SpaceShip.cpp` | `res/shader/00_SpaceShip/TAA/taa_frag2.0.shader` | 早于 2026-12-15 | 上一轮 TAA | 不活跃，留档 |
 | 阶段 1/2 | `src/TAA_SpaceShip2.0.cpp`（当时） | `res/shader/00_SpaceShip/TAA/taa_frag3.0.shader` | 2026-12-15 | 旧 TAA 线 | 不活跃，留档；此阶段构建了参考解算器的静止与运动基线 |
-| 当前稳定回退 | `src/TAA_SpaceShip2.0.cpp` | `res/shader/00_SpaceShip/TAA/taa_frag4.0.shader` | 2026-12-15 | 阶段 1/2 | 当前 TAA 活跃基线 |
+| 稳定回退 | `src/TAA_SpaceShip2.0.cpp` | `res/shader/00_SpaceShip/TAA/taa_frag4.0.shader` | 2026-12-15 | 阶段 1/2 | 不活跃回退基线；2.0 cpp 仍含旧 `uSkyRot` 写法 |
 | 描边尝试存档 | 无对应 cpp | `res/shader/00_SpaceShip/TAA/taa_frag5.0.shader` | 2026-12-16 | 4.0 | 未加载；保留最后尝试 |
-| 新实验基线 | `src/TAA_SpaceShip4.0.cpp` | `res/shader/00_SpaceShip/TAA/taa_frag6.0.shader` | 2026-12-17 | 2.0 cpp + 4.0 shader | 待用户切换门控并对齐工程；尚未做行为实验 |
+| 当前活跃 | `src/TAA_SpaceShip4.0.cpp` | `res/shader/00_SpaceShip/TAA/taa_frag6.0.shader` | 2026-12-17 | 2.0 cpp + 4.0 shader | 当前 TAA 工作版本；已修复 `uSkyRot`，保留 M1-M3 调试与诊断探针 |
 | 另一条 cpp 分支 | `src/TAA_SpaceShip3.0.cpp` | `taa_frag3.0.shader` | 2026-12-15 | 尚未重新审计 | 不活跃；与 4.0/6.0 线无关，暂不混入本日志的其他条目 |
 
 说明：
 
-- 6.0 与 4.0 的 SHA256 相同，均为 `9F9EE913F3F8A9D001D93174692124DFAC5DF6815A3C2846E268C7D72001C73A`。
-- 4.0 cpp 从 2.0 cpp 复制后，逐行只差两处：文件头版本门控行、TAA resolve 的 shader 路径。resolve 路径已经指向 `taa_frag6.0.shader`。
-- 截至 2026-12-17 检查，4.0 cpp 还不存在于 `.vcxproj` 的编译项中；2.0 cpp 和 4.0 cpp 的门控行目前都处于注释状态，即两者都会参与编译。用户需要自行决定保留哪一个，并修改门控行。
+- 2026-12-18 的状态是：`TAA_SpaceShip4.0.cpp` 与 `taa_frag6.0.shader` 为当前 TAA 活跃组合，2.0 与 4.0 cpp 的门控已经由用户调整，4.0 cpp 已进入工程编译项。
+- 4.0 cpp 从 2.0 cpp 复制时的初始差异只有版本门控和 TAA resolve 的 shader 路径；此后加入了 M1-M3 调试、原始调试输出、相机/深度探针和 `uSkyRot` 修复。6.0 shader 在 4.0 基础上加入了调试代码。
+- 4.0 cpp 已修复天空支路。`TAA_SpaceShip.cpp`、`TAA_SpaceShip2.0.cpp`、`TAA_SpaceShip3.0.cpp` 和更早的 `SpaceShip26.0.cpp` 仍保留旧 `uSkyRot` 写法；回退到这些版本前必须同步修复。
 
 ## 2. 操作与读数摘要
 
@@ -42,17 +42,22 @@
 | 2026-12-16 | `taa_frag5.0.shader` | 深度/速度目标采样对齐到 `p + j_cur`，`uvHist` 不再补 `j_cur` | 描边仍在 | 保存到 5.0；未加载，不采用 |
 | 2026-12-16 | 记录与参考阅读 | 绘制流程图与数据依赖图；阅读 Playdead、Intel、Unity HDRP、Unreal Engine 实现 | 明确参考实现与当前 4.0 的结构差异；未改源码 | 记录为后续方向 |
 | 2026-12-17 | `TAA_SpaceShip4.0.cpp` + `taa_frag6.0.shader` | 建立与 4.0 内容一致的干净基线 | 尚未进行 F5 基线验证 | 下一步先做基线画面核对 |
+| 2026-12-17/18 | `TAA_SpaceShip4.0.cpp` + `taa_frag6.0.shader` | 加入 M1 历史有效性掩码、M2 历史采样、M3 夹持/抗闪烁显示、原始调试输出、相机与深度探针；比较天空支路矩阵 | 四边形定位为错误历史 UV；相机/上一帧视图无变化；原始调试输出显示黄色 UV 越界与绿色天空深度失败 | 继续检查天空重投影 |
+| 2026-12-18 | `TAA_SpaceShip4.0.cpp` + `taa_frag6.0.shader` | 修复天空支路 `uSkyRot` 坐标系错误，把 `rPrev * transpose(rCur)` 改为 `transpose(rPrev)` | M1 全白；M0 无描边；星带残余闪烁也明显下降，仅保留轻微常规抖动 | 根因确认；详细记录见 `TAA描边根因_天空支路uSkyRot转置错误.md` |
 
 ## 3. 当前待办
 
-1. 用户把 `TAA_SpaceShip4.0.cpp` 加入工程编译项，并只保留 2.0 与 4.0 中的一个活跃门控。
-2. 运行 4.0 cpp + 6.0 shader，确认画面与 2.0 cpp + 4.0 shader 完全相同，作为干净基线。
-3. 基线确认后，在 6.0 做第一次单变量实验；优先做有效历史 UV 与分支/拒绝/夹持状态的调试输出，不先移植引擎代码。
+1. `TAA_SpaceShip4.0.cpp` + `taa_frag6.0.shader` 已作为当前工作版本使用，M1 全白、M0 无描边；根因修复已完成。
+2. M1-M3 调试显示、调试原始输出、相机/深度探针和调试模式的历史不交换逻辑仍然保留，后续需要决定保留为诊断工具还是清理掉。
+3. 休眠的 TAA cpp 版本仍保留旧的 `uSkyRot` 写法，若以后回退到这些版本需要先同步修复。
+4. 星带残余闪烁在修复后也明显下降，说明它至少有一部分来自同一个天空重投影错误；目前只剩轻微常规抖动，后续若继续追求零闪烁再单独处理。
 
 ---
 
 ## 4. 关联文档
 
 - `TAA描边残留_受挫记录与未定论.md`：描边现象、逐项试验、未定论、§9 参考实现对照、§10 流程图、§11 数据依赖图。
+- `TAA描边根因_天空支路uSkyRot转置错误.md`：本次描边的根因、坐标推导、代码修复、验证与过程教训。
 - `方案_TAA按参考实现重做_分阶段计划书.md`：阶段划分、读数与判据。
 - `TAA流程图_当前工程.png`、`TAA数据依赖图_当前工程.png`。
+- `TAA天空支路_错误数据流.png`、`TAA天空支路_正确数据流.png`：天空支路的错误与正确数据流。

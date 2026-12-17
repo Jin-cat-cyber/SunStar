@@ -1384,7 +1384,10 @@ int main()
             glBindTexture(GL_TEXTURE_2D, taaPrevDepthTex);
             taaResolveShader.setInt("uPrevDepth", 3);
             taaResolveShader.setMat3("uOrientCur", rCur);
-            taaResolveShader.setMat3("uSkyRot", rPrev * glm::transpose(rCur));
+            //  [修复] shader 里 uSkyRot 是直接乘世界方向，必须是“世界 -> 上一帧视角”的旋转。
+            //  rPrev 是 transpose(prevView)（视角 -> 世界），所以这里取 transpose(rPrev) = prevView。
+            //  原来的 rPrev * transpose(rCur) 会把静态相机也按错误角度转动，造成历史 UV 四边形。
+            taaResolveShader.setMat3("uSkyRot", glm::transpose(rPrev));
             taaResolveShader.setFloat("uTanHalfFov", gTaa.curTanHalfFov);
             taaResolveShader.setFloat("uAspect", gTaa.curAspect);
             taaResolveShader.setVec2("uScreenSize",
@@ -1427,17 +1430,68 @@ int main()
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             glEnable(GL_DEPTH_TEST);
 
-            //  本帧写入的那张成为下一帧的历史。
-            const int taaSwap = gTaa.historyRead;
-            gTaa.historyRead = gTaa.historyWrite;
-            gTaa.historyWrite = taaSwap;
+            //  [调试] 调试视图读上一帧真实历史，不把调试颜色写回乒乓历史。
+            if (taaDebugMode == 0)
+            {
+                //  本帧写入的那张成为下一帧的历史。
+                const int taaSwap = gTaa.historyRead;
+                gTaa.historyRead = gTaa.historyWrite;
+                gTaa.historyWrite = taaSwap;
+            }
         }
 
         // ===== 后处理 =====
-        PostProcessing(brightPassShader, blurShader, compositeShader, quadVAO);
+        if (taaDebugMode == 1 && (gTaa.frameIndex % 30) == 0)
+        {
+            const int sxPlanet = static_cast<int>(winWidth * 0.70f);
+            const int syPlanet = static_cast<int>(winHeight * 0.45f);
+            const int sxCenter = static_cast<int>(winWidth * 0.50f);
+            const int syCenter = static_cast<int>(winHeight * 0.50f);
+            const int sxLeft = static_cast<int>(winWidth * 0.03f);
+            const int syLeft = static_cast<int>(winHeight * 0.50f);
+            float planetCur = 1.0f;
+            float planetPrev = 1.0f;
+            float centerCur = 1.0f;
+            float centerPrev = 1.0f;
+            float leftCur = 1.0f;
+            float leftPrev = 1.0f;
 
-        // 5. 渲染镜头光晕
-        Sun.LensFlareRender(lensFlareShader, camera, projection, view, flareTextures);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, hdrFBO);
+            glReadPixels(sxPlanet, syPlanet, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &planetCur);
+            glReadPixels(sxCenter, syCenter, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &centerCur);
+            glReadPixels(sxLeft, syLeft, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &leftCur);
+
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, taaPrevDepthFBO);
+            glReadPixels(sxPlanet, syPlanet, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &planetPrev);
+            glReadPixels(sxCenter, syCenter, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &centerPrev);
+            glReadPixels(sxLeft, syLeft, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &leftPrev);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+
+            std::cout << "[taa depth probe] planet cur=" << planetCur
+                      << " prev=" << planetPrev
+                      << " center cur=" << centerCur
+                      << " prev=" << centerPrev
+                      << " left cur=" << leftCur
+                      << " prev=" << leftPrev
+                      << "\n";
+        }
+
+        if (taaDebugMode != 0)
+        {
+            // 调试视图直接显示 TAA 的原始输出，不经过后处理与镜头光晕，避免颜色被后处理污染。
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, hdrFBO);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+            glBlitFramebuffer(0, 0, winWidth, winHeight, 0, 0, winWidth, winHeight,
+                GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        }
+        else
+        {
+            PostProcessing(brightPassShader, blurShader, compositeShader, quadVAO);
+
+            // 5. 渲染镜头光晕
+            Sun.LensFlareRender(lensFlareShader, camera, projection, view, flareTextures);
+        }
         // --------------------------------------------------
 
 
@@ -1458,6 +1512,29 @@ int main()
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); // 恢复默认混合函数
 
         // ===== TAA：本帧归档为下一帧的历史（计划书 §6.4）=====
+        if (taaDebugMode == 1 && (gTaa.frameIndex % 30) == 0)
+        {
+            float viewMaxDelta = 0.0f;
+            float projMaxDelta = 0.0f;
+            for (int c = 0; c < 4; ++c)
+            {
+                for (int r = 0; r < 4; ++r)
+                {
+                    float dv = gTaa.curView[c][r] - gTaa.prevView[c][r];
+                    if (dv < 0.0f) dv = -dv;
+                    if (dv > viewMaxDelta) viewMaxDelta = dv;
+                    float dp = gTaa.curProj[c][r] - gTaa.prevProj[c][r];
+                    if (dp < 0.0f) dp = -dp;
+                    if (dp > projMaxDelta) projMaxDelta = dp;
+                }
+            }
+            std::cout << "[taa probe] frame=" << gTaa.frameIndex
+                << " viewMaxDelta=" << viewMaxDelta
+                << " projMaxDelta=" << projMaxDelta
+                << " camPosDelta=" << glm::length(camera.Position - gTaa.prevCamPos)
+                << " reset=" << gTaa.reset
+                << "\n";
+        }
         gTaa.prevView = gTaa.curView;
         gTaa.prevProj = gTaa.curProj;
         gTaa.prevJitter = gTaa.curJitter;
