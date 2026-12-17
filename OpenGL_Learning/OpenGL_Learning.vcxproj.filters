@@ -393,6 +393,24 @@
     <ClCompile Include="src\SpaceShip27.B.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
+    <ClCompile Include="src\SpaceShip28.A.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="src\TAA_SpaceShip.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="src\TAA_SpaceShip2.0.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="src\TAA_SpaceShip3.0.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="src\TAA_SpaceShip4.0.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="src\SpaceShip28.0.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Shader.h">
@@ -759,6 +777,18 @@
     <None Include="res\shader\00_SpaceShip\SMAA\smaa_ver.shader" />
     <None Include="res\shader\00_SpaceShip\SMAA\smaa_blend_frag.shader" />
     <None Include="res\shader\00_SpaceShip\SMAA\smaa_edge_frag.shader" />
+    <None Include="res\shader\00_SpaceShip\Forward_Shading\SpaceShip\spaceship_frag5.0.shader" />
+    <None Include="res\shader\00_SpaceShip\Forward_Shading\SpaceShip\spaceship_ver5.0.shader" />
+    <None Include="res\shader\00_SpaceShip\G_buffer\gBuffer_asteroid_frag2.0.shader" />
+    <None Include="res\shader\00_SpaceShip\G_buffer\gBuffer_asteroid_ver2.0.shader" />
+    <None Include="res\shader\00_SpaceShip\Deferred_Shading2.0\defer_light_ssao_frag3.0.shader" />
+    <None Include="res\shader\00_SpaceShip\G_buffer\gBuffer_planet_frag2.0.shader" />
+    <None Include="res\shader\00_SpaceShip\RockPoint\rock_point_frag2.0.shader" />
+    <None Include="res\shader\00_SpaceShip\TAA\taa_frag2.0.shader" />
+    <None Include="res\shader\00_SpaceShip\TAA\taa_frag3.0.shader" />
+    <None Include="res\shader\00_SpaceShip\TAA\taa_frag4.0.shader" />
+    <None Include="res\shader\00_SpaceShip\TAA\taa_frag5.0.shader" />
+    <None Include="res\shader\00_SpaceShip\TAA\taa_frag6.0.shader" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="res\texture\container.jpg">

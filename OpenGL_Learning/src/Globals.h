@@ -19,7 +19,8 @@ inline int windowheight = SCR_HEIGHT;
 
 
 // ===== 相机 =====
-inline Camera_ver2 camera(glm::vec3(-40.0f, 10.0f, 200.0f));
+//inline Camera_ver2 camera(glm::vec3(-40.0f, 10.0f, 200.0f));
+inline Camera_ver2 camera(glm::vec3(-40.0f, 100.0f, 150.0f));
 inline float lastX = SCR_WIDTH / 2.0f;
 inline float lastY = SCR_HEIGHT / 2.0f;
 inline bool  firstMouse = true;
@@ -39,6 +40,16 @@ inline bool unify = true;
 //  于是画面与"根本没接 SMAA"逐干净的对照。
 inline bool smaaEnabled = true;
 inline bool smaaKeyPressed = false;
+
+//  N 键：镜面抗锯齿（按像素内法线变化量加宽粗糙度）开关；[ 与 ] 每次加减 0.5 调强度，
+//  范围 0.5 到 8.0，调档时控制台打印当前值。4.0 是过冲（连该有的高光一起抹掉），
+//  建议在 1.0 到 2.0 之间收。关掉时按 0 传给着色器，强度值本身留着。
+inline bool  specAAEnabled = true;
+inline float specAAScale = 2.0f;
+inline bool  specAAKeyPressed = false;
+inline bool  specAADownKeyPressed = false;
+inline bool  specAAUpKeyPressed = false;
+
 
 inline bool shadowKeyPressed = false;
 inline bool PCSSKeyPressed = false;
@@ -67,31 +78,31 @@ inline unsigned int	gAlbedo = 0;
 inline unsigned int	gPBR = 0;
 inline unsigned int gDepthRBO = 0;
 
-//// ===== TAA：每帧时间维状态 =====
-////  必须每帧显式快照：相机抖动只加到临时的 camera.Position 上（算完 view 立刻减回），
-////  下一帧无法重新算出一份"当时的 view"，所以本帧与上一帧的 VP 都得存下来。
-//struct TaaState
-//{
-//    glm::mat4 curView = glm::mat4(1.0f);
-//    glm::mat4 prevView = glm::mat4(1.0f);
-//    glm::mat4 curProj = glm::mat4(1.0f);
-//    glm::mat4 prevProj = glm::mat4(1.0f);
-//    float curTanHalfFov = 0.0f;   // 本帧【实际用的】tan(fov/2)：含 FOV 冲击，天空支路要用
-//    float curAspect = 1.0f;
-//    glm::vec3 prevCamPos = glm::vec3(0.0f);   // 上一帧相机位置：去遮挡检测要与"上一帧量出的距离"同源
-//    glm::vec2 curJitter = glm::vec2(0.0f);
-//    glm::vec2 prevJitter = glm::vec2(0.0f);
-//    int frameIndex = 0;      // 抖动序列下标，取模 JITTER_N 使用
-//    bool reset = true;       // 历史失效：首帧、窗口尺寸变化、折跃传送那一帧
-//    int historyRead = 0;     // 历史乒乓：本帧读哪一张
-//    int historyWrite = 1;    // 本帧写哪一张，帧末与 read 交换
-//};
-//inline TaaState gTaa;
-//// ===== TAA：历史颜色（乒乓两张）=====
-////  必须【渲染分辨率】+ GL_RGBA16F + GL_LINEAR：重投影后的 uvPrev 是任意小数坐标（要线性过滤），
-////  而 TAA 在 tonemap 之前、颜色是线性 HDR（要 16F）。见计划书 §8.1。
-//inline unsigned int taaHistoryFBO[2] = { 0, 0 };
-//inline unsigned int taaHistoryColorBuffer[2] = { 0, 0 };
+// ===== TAA：每帧时间维状态 =====
+//  必须每帧显式快照：相机抖动只加到临时的 camera.Position 上（算完 view 立刻减回），
+//  下一帧无法重新算出一份"当时的 view"，所以本帧与上一帧的 VP 都得存下来。
+struct TaaState
+{
+    glm::mat4 curView = glm::mat4(1.0f);
+    glm::mat4 prevView = glm::mat4(1.0f);
+    glm::mat4 curProj = glm::mat4(1.0f);
+    glm::mat4 prevProj = glm::mat4(1.0f);
+    float curTanHalfFov = 0.0f;   // 本帧【实际用的】tan(fov/2)：含 FOV 冲击，天空支路要用
+    float curAspect = 1.0f;
+    glm::vec3 prevCamPos = glm::vec3(0.0f);   // 上一帧相机位置：去遮挡检测要与"上一帧量出的距离"同源
+    glm::vec2 curJitter = glm::vec2(0.0f);
+    glm::vec2 prevJitter = glm::vec2(0.0f);
+    int frameIndex = 0;      // 抖动序列下标，取模 JITTER_N 使用
+    bool reset = true;       // 历史失效：首帧、窗口尺寸变化、折跃传送那一帧
+    int historyRead = 0;     // 历史乒乓：本帧读哪一张
+    int historyWrite = 1;    // 本帧写哪一张，帧末与 read 交换
+};
+inline TaaState gTaa;
+// ===== TAA：历史颜色（乒乓两张）=====
+//  必须【渲染分辨率】+ GL_RGBA16F + GL_LINEAR：重投影后的 uvPrev 是任意小数坐标（要线性过滤），
+//  而 TAA 在 tonemap 之前、颜色是线性 HDR（要 16F）。见计划书 §8.1。
+inline unsigned int taaHistoryFBO[2] = { 0, 0 };
+inline unsigned int taaHistoryColorBuffer[2] = { 0, 0 };
 
 
 //  ===== SMAA（形态学抗锯齿）：两遍全屏 + 两次 blit，作用在【合成之后的 LDR 图】上 =====

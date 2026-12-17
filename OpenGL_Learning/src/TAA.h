@@ -5,8 +5,8 @@
 //  推导与判据见 Tech_finding_Report/时间抗锯齿（TAA）_设计与实现计划书.md。
 namespace taa
 {
-    inline constexpr int   JITTER_N = 8;     // 序列长度（计划书 §11）
-    inline constexpr float JITTER_PX = 0.40f;  // 幅度 ±0.40 像素（式 24）。必须在 jitter() 里乘上去才生效，见文件末
+    inline constexpr int   JITTER_N = 8; // 16;     // 序列长度（计划书 §11）
+    inline constexpr float JITTER_PX = 0.40;// 0.20f;  // 幅度 ±0.40 像素（式 24）。必须在 jitter() 里乘上去才生效，见文件末
     inline constexpr float W_CURRENT = 0.25f;  // 当前帧权重（式 12：N_eff = 4，半衰期 2.41 帧）。2026-10-08 由 0.1 调轻：0.1 时历史占九成，画面糊且面状沸腾
     inline constexpr float W_RESET = 1.0f;  // 失效帧：全取当前帧（§8.2）
     inline constexpr float W_WARP = 0.5f;  // 折跃活跃期（§8.3）

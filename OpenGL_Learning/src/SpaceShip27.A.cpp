@@ -34,7 +34,7 @@
 #include "SpaceShipWarp.h"
 #include "SMAA.h"
 
-//#ifdef SHIP_27_A
+#ifdef SHIP_27_A
 #include <stb_image.h>
 
 
@@ -352,7 +352,7 @@ int main()
 
     // 生成一个大型的半随机模型变换矩阵列表
     // ------------------------------------------------------------------
-    unsigned int amount = 50000;
+    unsigned int amount = 10000;
     RocksModelMatricesInit(amount, rock);
 
 
@@ -2199,4 +2199,4 @@ void RockViewFrustumCull(GLFWwindow* window, const glm::vec3& lightPos)
 
 
 
-//#endif
+#endif
